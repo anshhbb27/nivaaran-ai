@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+.env
+*.sqlite*
+node_modules/
+dist/
+playwright-report/
+test-results/
