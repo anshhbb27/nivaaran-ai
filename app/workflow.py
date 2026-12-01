@@ -4,7 +4,7 @@ import re
 from threading import Lock
 
 from .intelligence import build, outcome
-from .seed import AS_OF
+from .seed import LEGACY_DISTRICTS
 
 HISTORY = (
     {
@@ -113,11 +113,22 @@ class Workflow:
 
     def describe(self, item, editable):
         rows, analytics = self.analytics()
+        key = item["cluster"]
+        match = next((row for row in analytics["clusters"] if row["id"] == key), None)
+        service = key.split("~", 1)[0]
+        district = match["district"] if match else LEGACY_DISTRICTS.get(key)
         return {
             **item,
+            "service": service,
+            "district": district,
             "editable": editable,
             "outcome": outcome(
-                rows, set(analytics["repeats"]), item["cluster"], item["completed"]
+                rows,
+                set(analytics["repeats"]),
+                service,
+                item["completed"],
+                district=district,
+                as_of=analytics["as_of"],
             ),
         }
 
@@ -129,7 +140,7 @@ class Workflow:
                 (scope,),
             ).fetchall()
         return [self.describe(dict(item), True) for item in items] + [
-            self.describe(item, False) for item in HISTORY
+            self.describe(item, False) for item in HISTORY if not self.db.dataset
         ]
 
     def create(self, scope, form):
@@ -163,6 +174,7 @@ class Workflow:
         return self.describe(item, True)
 
     def update(self, scope, item_id, form):
+        as_of = self.analytics()[1]["as_of"]
         with self.db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             existing = conn.execute(
@@ -175,7 +187,7 @@ class Workflow:
             completed = (
                 form.completed.isoformat() if form.completed else existing["completed"]
             )
-            if completed and completed > AS_OF.isoformat():
+            if completed and completed > as_of:
                 raise WorkflowError(
                     422, "Completion must be on or before the synthetic reporting date"
                 )

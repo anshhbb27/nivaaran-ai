@@ -50,7 +50,12 @@ def test_health_openapi_pagination_and_filters(client):
 
 
 def test_validation_guard_and_structured_errors(client):
-    for bad in ({"page": 0}, {"size": 101}, {"service": "unknown"}, {"q": "x" * 121}):
+    for bad in (
+        {"page": 0},
+        {"size": 101},
+        {"service": "Invalid Service"},
+        {"q": "x" * 121},
+    ):
         result = client.get("/api/grievances", params=bad)
         assert result.status_code == 422 and result.json()["fields"]
     assert client.post("/api/interventions", json=FORM).status_code == 403
@@ -199,3 +204,74 @@ def test_cors_rejects_unlisted_origins(tmp_path, monkeypatch):
             ).headers["access-control-allow-origin"]
             == "https://allowed.example"
         )
+
+
+def test_unseen_dataset_runs_all_engines_and_scoped_workflow(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setenv(
+        "NIVAARAN_DATASET", str(Path(__file__).parent / "fixtures" / "unseen.json")
+    )
+    with TestClient(create_app(Database(tmp_path / "unseen.sqlite3"))) as client:
+        snapshot = client.get("/api/analytics").json()
+        assert snapshot["as_of"] == "2027-02-16"
+        assert snapshot["services"] == ["power", "water"]
+        power = next(
+            item for item in snapshot["clusters"] if item["service"] == "power"
+        )
+        assert power["district"] == "Sehore"
+        assert power["count"] == 5
+        assert power["recent"] == 4
+        assert power["baseline"] == 0.25
+        assert (
+            power["hypotheses"][0]["title"]
+            == "Possible fault involving Central transformer (XF-801)"
+        )
+        assert power["exposed"] == ["Hill Feeder"]
+        assert {item["id"] for item in power["records"]} == {
+            "NEW-D0",
+            "NEW-D1",
+            "NEW-D2",
+        }
+        assert {link["id"] for link in power["recurrences"]} == {
+            "NEW-01",
+            "NEW-02",
+            "NEW-03",
+        }
+        assert next(
+            item for item in snapshot["risks"] if item["location"] == "East Feeder"
+        )["spike"]
+        assert any(
+            item["service"] == "water" and item["district"] == "Dewas"
+            for item in snapshot["clusters"]
+        )
+        assert "Ujjain" in snapshot["districts"]
+        assert (
+            client.get(
+                "/api/grievances", params={"service": "power", "district": "Sehore"}
+            ).json()["total"]
+            == 6
+        )
+        cluster = power["id"]
+        decision = client.put(
+            f"/api/clusters/{cluster}/hypotheses/shared",
+            headers=HEADERS,
+            json={"decision": "Accepted"},
+        )
+        assert decision.status_code == 200
+        created = client.post(
+            "/api/interventions", headers=HEADERS, json={**FORM, "cluster": cluster}
+        )
+        assert created.status_code == 201
+        assert (
+            created.json()["service"] == "power"
+            and created.json()["district"] == "Sehore"
+        )
+
+
+def test_custom_dataset_rejects_invalid_records(tmp_path, monkeypatch):
+    path = tmp_path / "invalid.json"
+    path.write_text('{"grievances":[{"id":"bad"}],"dependencies":[]}')
+    monkeypatch.setenv("NIVAARAN_DATASET", str(path))
+    with pytest.raises(ValueError, match="Invalid synthetic dataset"):
+        Database(tmp_path / "invalid.sqlite3").initialize()

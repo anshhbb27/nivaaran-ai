@@ -17,8 +17,6 @@ SCENARIOS = (
             ("SUP-014", "supplier", "Vindhya Meal Services"),
             ("LOT-1126", "batch", "Meal batch 1126"),
         ),
-        "Shared food handling or batch quality issue",
-        "Inspect supplier kitchen and retain a sample from the recorded batch.",
     ),
     (
         "water",
@@ -30,8 +28,6 @@ SCENARIOS = (
             "पानी का कम दबाव और बाधित जल आपूर्ति",
         ),
         (("PUMP-042", "asset", "Rajendra booster pump"),),
-        "Shared booster pump or pressure-control fault",
-        "Log pressure at the booster pump and compare readings across connected wards.",
     ),
     (
         "roads",
@@ -43,10 +39,10 @@ SCENARIOS = (
             ("ROAD-019", "asset", "Civic Centre road segment"),
             ("CON-019", "contractor", "Narmada Maintenance Works"),
         ),
-        "Recurring defect in the shared road repair",
-        "Inspect repair depth, drainage and contractor work records for the shared segment.",
     ),
 )
+LEGACY_DISTRICTS = {scenario[0]: scenario[2] for scenario in SCENARIOS}
+
 CENTRES = {
     "Bhopal": (77.41, 23.26),
     "Indore": (75.85, 22.72),
@@ -79,13 +75,19 @@ def generate():
         locations,
         phrases,
         dependencies,
-        _,
-        _,
     ) in SCENARIOS:
         for index, location in enumerate(locations):
             for asset, kind, label in dependencies:
                 records.append(
-                    (f"D{len(records) + 1:03}", location, service, asset, kind, label)
+                    (
+                        f"D{len(records) + 1:03}",
+                        location,
+                        service,
+                        asset,
+                        kind,
+                        label,
+                        district,
+                    )
                 )
             if service == "food" and index == 2:
                 continue

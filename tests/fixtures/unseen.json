@@ -1,0 +1,146 @@
+{
+  "grievances": [
+    {
+      "id": "NEW-00",
+      "text": "Evening feeder voltage drops abruptly",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Sehore",
+      "location": "East Feeder",
+      "created": "2027-01-25",
+      "closed": "2027-01-26",
+      "status": "Resolved",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-01",
+      "text": "Evening feeder voltage drops abruptly",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Sehore",
+      "location": "East Feeder",
+      "created": "2027-02-11",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-02",
+      "text": "Evening feeder voltage drops abruptly",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Sehore",
+      "location": "East Feeder",
+      "created": "2027-02-13",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-03",
+      "text": "Evening feeder voltage drops abruptly",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Sehore",
+      "location": "East Feeder",
+      "created": "2027-02-15",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-04",
+      "text": "Evening feeder voltage drops abruptly",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Sehore",
+      "location": "Market Feeder",
+      "created": "2027-02-14",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-05",
+      "text": "पानी का कम दबाव",
+      "service": "water",
+      "department": "Field Services",
+      "district": "Dewas",
+      "location": "Ward 8",
+      "created": "2027-02-16",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-06",
+      "text": "Request printed bill statement",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Sehore",
+      "location": "East Feeder",
+      "created": "2027-02-16",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    },
+    {
+      "id": "NEW-07",
+      "text": "Request new meter connection",
+      "service": "power",
+      "department": "Field Services",
+      "district": "Ujjain",
+      "location": "East Feeder",
+      "created": "2027-02-16",
+      "closed": null,
+      "status": "Open",
+      "reopened": false,
+      "severity": 4
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "NEW-D0",
+      "location": "East Feeder",
+      "service": "power",
+      "asset": "XF-801",
+      "kind": "asset",
+      "label": "Central transformer",
+      "district": "Sehore"
+    },
+    {
+      "id": "NEW-D1",
+      "location": "Market Feeder",
+      "service": "power",
+      "asset": "XF-801",
+      "kind": "asset",
+      "label": "Central transformer",
+      "district": "Sehore"
+    },
+    {
+      "id": "NEW-D2",
+      "location": "Hill Feeder",
+      "service": "power",
+      "asset": "XF-801",
+      "kind": "asset",
+      "label": "Central transformer",
+      "district": "Sehore"
+    },
+    {
+      "id": "NEW-D3",
+      "location": "East Feeder",
+      "service": "power",
+      "asset": "XF-801",
+      "kind": "asset",
+      "label": "Unrelated transformer",
+      "district": "Ujjain"
+    }
+  ]
+}

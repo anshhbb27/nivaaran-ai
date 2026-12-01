@@ -59,6 +59,17 @@ function App() {
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
+  useEffect(() => {
+    if (!mobileOpen) return
+    function close(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        showMobile(false)
+        document.getElementById('mobile-menu')?.focus()
+      }
+    }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [mobileOpen])
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('nivaaran-theme', theme) }, [theme])
   useEffect(() => { localStorage.setItem('nivaaran-threshold', String(threshold)) }, [threshold])
   const detail = route.detail
@@ -69,7 +80,7 @@ function App() {
     switch (route.id) {
       case 'grievances': return <Explorer key={detail} data={data} initial={detail} />
       case 'cause': return <Cause key={detail} data={data} initial={detail} />
-      case 'pulse': return <Pulse data={data} threshold={threshold} setThreshold={setThreshold} />
+      case 'pulse': return <Pulse key={detail} initial={detail} data={data} threshold={threshold} setThreshold={setThreshold} />
       case 'trace': return <Trace key={detail} data={data} initial={detail} />
       case 'planner': return <Planner key={detail} data={data} initial={detail} />
       case 'tracker': return <Tracker key={detail} data={data} initial={detail} />
@@ -90,7 +101,7 @@ function App() {
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <button className="icon-button mobile-menu" type="button" aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
+        <button id="mobile-menu" className="icon-button mobile-menu" type="button" aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
           aria-expanded={mobileOpen} aria-controls="sidebar" onClick={() => showMobile(value => !value)}>{mobileOpen ? <X size={20} /> : <Menu size={20} />}</button>
         <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} aria-hidden /><strong>{route.title}</strong></div>
         <div className="top-actions"><span className="synthetic"><FlaskConical size={14} aria-hidden /> Synthetic data</span>

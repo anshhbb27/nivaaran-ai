@@ -5,7 +5,7 @@
 
 NIVAARAN AI is a PromptWars × DevLinkHub submission for **Grievance Root-Cause Intelligence and Repeat-Complaint Prevention**. District grievance officers, departmental supervisors and field inspection leads can investigate repeat reports, see where a failure could spread, and track whether repeat complaints change after an intervention.
 
-The demo uses fictional public-service records set in Madhya Pradesh, with a fixed reporting date of **30 November 2026**. Inspectors can use the application without API keys, a model download, or an external LLM. A complaint marked resolved can still be part of a recurring pattern. The system cross-references report text, reporting windows, closure dates and supplied dependency records before ranking a potential response.
+The demo uses fictional public-service records set in Madhya Pradesh, with a most recent report dated **30 November 2026**. Inspectors can use the application without API keys, a model download, or an external LLM. A complaint marked resolved can still be part of a recurring pattern. The system cross-references report text, reporting windows, closure dates and supplied dependency records before ranking a potential response.
 
 ## Architecture
 
@@ -82,6 +82,17 @@ For a public synthetic deployment, serve the container through an HTTPS reverse 
 
 The deterministic scenario expectations are asserted in `tests/test_intelligence.py`, and each scenario has a browser check in `web/e2e/workspace.spec.ts`.
 
+## Try an unseen synthetic dataset
+
+Use a fresh SQLite path and supply an operator-controlled JSON file on server startup. The [unseen fixture](tests/fixtures/unseen.json) adds power complaints in Sehore, a transformer with three recorded feeder links, and a water complaint in Dewas. Its service, locations and reporting dates are absent from the default demo.
+
+```bash
+NIVAARAN_DATASET=tests/fixtures/unseen.json NIVAARAN_DB=unseen.sqlite3 \
+  python -m uvicorn app.main:app --host 127.0.0.1 --port 3001
+```
+
+The file contains `grievances` and `dependencies` arrays. Follow the fixture's fields and use ISO calendar dates, unique record IDs, consistent district and location labels, and lowercase service slugs. Use synthetic records only. The app binds the database to that dataset and omits the seed-only intervention history. Use a fresh database path to load a different file. The UI lists district scores when map coordinates are unavailable.
+
 ## Intelligence and scoring
 
 ### CauseIQ
@@ -97,9 +108,9 @@ The normalizer applies Unicode NFKC, case folding, phrase substitution and punct
 | pothole | pothole | गड्ढा |
 | repair | road repair | सड़क मरम्मत |
 
-Scikit-learn vectorizes the batch into L2-normalized sparse character 2–4 gram TF-IDF vectors. Sparse dot products give cosine scores against the most recent 40 earlier reports of the same service, up to 30 days back. A nonempty normalized exact match is marked **Exact**. A cosine score of at least 0.74 is marked **Near**. Each report can contribute one closure return, using its nearest eligible earlier match at the same location and requiring a receipt date later than the closure date. A same-day return cannot be established at date precision.
+Scikit-learn vectorizes the batch into L2-normalized sparse character 2–4 gram TF-IDF vectors. Sparse dot products give cosine scores against the most recent 40 earlier reports of the same service and district, up to 30 days back. A nonempty normalized exact match is marked **Exact**. A cosine score of at least 0.74 is marked **Near**. Each report can contribute one closure return, using its nearest eligible earlier match at the same location and requiring a receipt date later than the closure date. A same-day return cannot be established at date precision.
 
-The three service-district cohorts consider matching symptoms in the last 35 days and group their reporting locations. The shared cause hypothesis receives 12 points per reporting location (up to 36), 35 if a documented dependency is shared, and two per matched closure return (up to 20). The local-incidents alternative receives 60 without a shared link and 15 when a link is recorded. These are review priorities with source reports and gaps. Officer decisions are recorded separately from machine scores.
+The engine discovers service–district cohorts from the records. A report qualifies in the latest 35 days if its text matches the relevant service vocabulary or participates in an exact or near text match. The most recent report sets the reporting date. Each cohort groups its qualifying reports by location. The shared cause hypothesis receives 12 points per reporting location (up to 36), 35 if a documented dependency is shared, and two per matched closure return (up to 20). The local-incidents alternative receives 60 without a shared link and 15 when a link is recorded. These are review priorities with source reports and gaps. Officer decisions are recorded separately from machine scores.
 
 ### PulseIQ
 
@@ -109,11 +120,11 @@ The 0–100 location score sums nine points per maximum recent severity level, e
 
 ### TraceIQ
 
-An adjacency index groups supplied dependency rows by service and asset identifier. An asset is shared when it has a recorded link to two or more locations with matching reports. Other locations connected to that asset are flagged for follow-up. TraceIQ shows asset, supplier, batch and contractor edges and their record IDs. When no shared record exists, the recommended step is local confirmation and collecting missing linkage records.
+An adjacency index groups supplied dependency rows by service and asset identifier. An asset is shared when it has a recorded link to two or more qualifying locations in the service and district. Hypotheses and inspection suggestions name the recorded asset. Other locations connected to that asset are flagged for follow-up. TraceIQ shows asset, supplier, batch and contractor edges and their record IDs. When no shared record exists, the recommended step is local confirmation and collecting missing linkage records.
 
 ### Prevention and Copilot
 
-Detect → Diagnose → Recommend → Act → Verify → Learn. Officers can record a hypothesis decision, create an intervention, assign a team and deadline, advance it sequentially, and save verification notes. The planner retrieves previous actions for the same cluster. The tracker computes 14-day service-level repeat rates on either side of the completion date, including the completion day in the after window. A zero denominator is unavailable. The UI flags partial after windows and shows the numerator and denominator. Rates describe observed reporting, without a control group or causal attribution.
+Detect → Diagnose → Recommend → Act → Verify → Learn. Officers can record a hypothesis decision, create an intervention, assign a team and deadline, advance it sequentially, and save verification notes. The planner retrieves previous actions for the same cluster. The tracker computes 14-day repeat rates per service and district on either side of the completion date, including the completion day in the after window. A zero denominator is unavailable. The UI flags partial after windows and shows the numerator and denominator. Rates describe observed reporting, without a control group or causal attribution.
 
 Copilot recognizes bounded intents for trends, repeat locations, recorded suppliers or batches, closures, open interventions and inspection priorities. Its responses cite report pairs, named records or computed observations. Unsupported intents return the supported topics. The service never evaluates input as instructions or code.
 
@@ -138,10 +149,10 @@ Set `NIVAARAN_CHROMIUM` to a compatible installed Chromium binary to use it for 
 
 | Check | Measured result in Codex Cloud |
 | --- | --- |
-| Pytest | 12 passed, 98.61% backend line coverage. Intelligence and Copilot each reached 100% line coverage. |
+| Pytest | 14 passed, 97.95% backend line coverage. Intelligence and Copilot each reached 100% line coverage. |
 | Vitest | 4 passed |
-| Playwright | 5 passed, including all three scenarios, workspace isolation, keyboard navigation and mobile controls |
-| Axe | No violations in the tested light-theme screens and dark explorer using WCAG 2.x tags |
+| Playwright | 8 passed, including all three demo scenarios, the unseen dataset, workspace isolation, keyboard navigation and mobile controls |
+| Axe | No violations across the nine light-theme screens and dark explorer using WCAG 2.x tags |
 | Build and lint | Vite production build, TypeScript, ESLint and Ruff passed |
 | Docker | Built with the managed cloud CA mount. The non-root container served the dashboard, health response and all three scenario clusters. |
 | Dependency scan | npm audit and pip-audit reported no known vulnerabilities after upgrading the local pip tool to 26.3 |
@@ -150,7 +161,7 @@ These accessibility checks are a subset of WCAG evaluation. The interface also i
 
 ### Performance
 
-Run `python -m scripts.benchmark --replicas 50 --runs 5` from the repository root. On Linux x86_64, AMD EPYC 9V74, five logical CPUs available, Python 3.12.14 and scikit-learn 1.8.0, the median cold snapshot was **17.15 ms** for 93 reports and **986.52 ms** for 4,650 synthetic report replicas. Warm cache lookup took about **0.20 µs** median. Cold runs rebuild vector and intelligence outputs after text normalization is warm. The measurement excludes HTTP, database reads for cold snapshots, full browser rendering and concurrent load. The replicated workload holds the service, geography and timestamps fixed and produces many repeated texts.
+Run `python -m scripts.benchmark --replicas 50 --runs 5` from the repository root. On Linux x86_64, AMD EPYC 9V74, five logical CPUs available, Python 3.12.14 and scikit-learn 1.8.0, the median cold snapshot was **23.66 ms** for 93 reports and **1,381.35 ms** for 4,650 synthetic report replicas. Warm cache lookup took about **0.23 µs** median. Cold runs rebuild vector and intelligence outputs after text normalization is warm. The measurement excludes HTTP, database reads for cold snapshots, full browser rendering and concurrent load. The replicated workload holds the service, geography and timestamps fixed and produces many repeated texts.
 
 ## Evaluation matrix
 
@@ -165,6 +176,6 @@ Run `python -m scripts.benchmark --replicas 50 --runs 5` from the repository roo
 
 ## Assumptions and roadmap
 
-The MVP targets three configured scenarios and a fixed reporting calendar. It uses synthetic evidence, approximate geography, small samples, phrase rules and no real-world accuracy evaluation. TF-IDF matches are language-sensitive even with the bilingual vocabulary. Historical baselines omit population or reporting-rate adjustments. The demo stores current review status and notes, without a formal approval audit log or organization-level access control. It has no citizen intake or upload endpoint.
+The demo ships three example scenarios and can run datasets with additional services, districts and reporting dates. It uses synthetic evidence, approximate geography, small samples, phrase rules and no real-world accuracy evaluation. TF-IDF matches are language-sensitive even with the bilingual vocabulary. Historical baselines omit population or reporting-rate adjustments. The demo stores current review status and notes, without a formal approval audit log or organization-level access control. It has no citizen intake or upload endpoint.
 
 An operational rollout would need a data stewardship agreement and privacy review, trusted ingestion with versioned dependency records, identity and role enforcement, longitudinal audit logs, district-specific baseline calibration, and outcome evaluation against comparison cohorts.

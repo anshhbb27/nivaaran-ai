@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Bot, ClipboardCheck, Send } from 'lucide-react'
 import { api, useResource } from './api'
 import { Empty, formatDate, LinkButton, LoadState, Panel, Pill, ServiceTag } from './ui'
-import { SERVICES, STATUSES, serviceName, type Analytics, type Answer, type Intervention, type Rate, type Service, type Status } from './types'
+import { STATUSES, serviceName, type Analytics, type Answer, type Intervention, type Rate, type Status } from './types'
 
 const prompts = [
   'Why are water complaints increasing?', 'Which locations are experiencing repeat complaints?',
@@ -13,7 +13,7 @@ const phases = ['Detect', 'Diagnose', 'Recommend', 'Act', 'Verify', 'Learn']
 
 export function Planner({ data, initial }: { data: Analytics; initial?: string }) {
   const clusterById = (id: string) => data.clusters.find(item => item.id === id)
-  const [service, setService] = useState<Service>(SERVICES.find(item => item === initial) ?? data.clusters[0]?.id ?? 'food')
+  const [service, setService] = useState(clusterById(initial ?? '')?.id ?? data.clusters[0]?.id ?? '')
   const [title, setTitle] = useState(clusterById(service)?.action ?? '')
   const [owner, setOwner] = useState('')
   const [deadline, setDeadline] = useState('')
@@ -43,9 +43,9 @@ export function Planner({ data, initial }: { data: Analytics; initial?: string }
       <Panel title="Create intervention" subtitle="Assign a preventive check to a responsible team with a due date.">
         <form className="inset form-grid" onSubmit={event => void submit(event)}>
           <label className="field">Grievance cluster<select required value={service} onChange={event => {
-            const value = event.target.value as Service
+            const value = event.target.value
             setService(value); setTitle(clusterById(value)?.action ?? ''); setSaved(undefined)
-          }}>{data.clusters.map(item => <option key={item.id} value={item.id}>{serviceName[item.id]} · {item.district}</option>)}</select></label>
+          }}>{data.clusters.map(item => <option key={item.id} value={item.id}>{serviceName(item.service)} · {item.district}</option>)}</select></label>
           <label className="field">Intervention title<textarea value={title} required minLength={3} maxLength={180} onChange={event => setTitle(event.target.value)} /></label>
           <label className="field">Responsible team<input value={owner} required minLength={2} maxLength={100} onChange={event => setOwner(event.target.value)} placeholder="e.g. District inspection team" /></label>
           <label className="field">Deadline<input type="date" value={deadline} required onChange={event => setDeadline(event.target.value)} /></label>
@@ -99,7 +99,7 @@ function InterventionDetail({ item, asOf, onSaved }: { item: Intervention; asOf:
   return <Panel title={item.title} subtitle={item.owner + ' · Due ' + formatDate(item.deadline)}
     action={<Pill tone={item.status === 'Verified' ? 'teal' : 'neutral'}>{item.status}</Pill>}>
     <div className="inset form-grid">
-      <div className="inline-group"><ServiceTag service={item.cluster} />{!item.editable && <Pill>Synthetic history</Pill>}
+      <div className="inline-group"><ServiceTag service={item.service} />{!item.editable && <Pill>Synthetic history</Pill>}
         {item.deadline < asOf && (item.status === 'Planned' || item.status === 'In progress') && <Pill tone="warn">Past due</Pill>}</div>
       {item.outcome ? <div className="outcome">
         <h3>Repeat rate · {item.outcome.days}-day windows</h3>
@@ -132,7 +132,7 @@ export function Tracker({ data, initial }: { data: Analytics; initial?: string }
     <Panel title="Intervention register" subtitle="Workspace actions and synthetic history." action={<LinkButton to="planner">Create</LinkButton>}>
       {rows.length ? <div className="entry-list">{rows.map(item => <button className="entry" aria-pressed={item.id === selected?.id}
         key={item.id} onClick={() => setActive(item.id)}>
-        <strong>{item.title}</strong><span>{item.status} · {serviceName[item.cluster]}</span></button>)}</div>
+        <strong>{item.title}</strong><span>{item.status} · {serviceName(item.service)}{item.district && ' · ' + item.district}</span></button>)}</div>
         : <Empty text="No interventions have been created." />}
     </Panel>
     {selected && <InterventionDetail key={selected.id} item={selected} asOf={data.as_of}
@@ -146,6 +146,10 @@ export function Copilot() {
   const [answer, setAnswer] = useState<Answer>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const responseRegion = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if ((answer || error) && matchMedia('(max-width: 580px)').matches) responseRegion.current?.focus()
+  }, [answer, error])
   async function ask(value: string) {
     setQuestion(value); setSubmitted(value); setAnswer(undefined); setError(''); setBusy(true)
     try {
@@ -169,9 +173,9 @@ export function Copilot() {
           <button className="button primary" type="submit" disabled={busy}><Send size={16} aria-hidden /> Ask</button>
         </form>
         {busy && <LoadState />}
-        {error && <p className="notice" role="alert">{error}</p>}
+        {error && <div ref={responseRegion} tabIndex={-1} className="notice" role="alert">{error}</div>}
         {!submitted && <div className="empty"><Bot size={26} aria-hidden /><p>Select a suggested question or enter your own.</p></div>}
-        {answer && <div className="answer" aria-live="polite"><h3>{submitted}</h3><p>{answer.summary}</p>
+        {answer && <div ref={responseRegion} tabIndex={-1} className="answer" aria-live="polite"><h3>{submitted}</h3><p>{answer.summary}</p>
           {answer.evidence.length ? <ul>{answer.evidence.map(item => <li key={item.label + item.detail}><strong>{item.label}</strong><span>{item.detail}</span></li>)}</ul>
             : <p className="muted">No matching evidence was returned.</p>}</div>}
       </div>

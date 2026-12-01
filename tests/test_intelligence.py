@@ -112,9 +112,7 @@ def test_three_scenario_ground_truth(tmp_path):
         item["after_closure"] for item in roads["recurrences"]
     )
     assert len(result["trend"]) == 8
-    assert sum(
-        sum(item[service] for service in by_service) for item in result["trend"]
-    ) == len(rows)
+    assert sum(sum(item["counts"].values()) for item in result["trend"]) == len(rows)
 
 
 def test_missing_dependencies_and_empty_data(tmp_path):

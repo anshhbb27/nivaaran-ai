@@ -15,6 +15,7 @@ from .copilot import answer
 from .db import Database
 from .models import (
     Analytics,
+    ClusterId,
     Answer,
     Decision,
     DecisionInput,
@@ -137,7 +138,7 @@ def create_app(database=None):
 
     @api.put("/clusters/{cluster}/hypotheses/{hypothesis}", response_model=Decision)
     def decide(
-        cluster: Service,
+        cluster: ClusterId,
         hypothesis: Literal["shared", "local"],
         form: DecisionInput,
         request: Request,

@@ -110,9 +110,6 @@ strong { font-weight: 600; }
 .active-line { stroke: var(--muted); opacity: .4; stroke-dasharray: 3 3; }
 .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 2px 2px 0; }
 .legend-item { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 10.5px; }
-.legend-item i { border-radius: 50%; width: 7px; height: 7px; background: #178778; }
-.legend-item.food i { background: #4378bd; }
-.legend-item.roads i { background: #9272b6; }
 .legend-item strong { color: var(--ink); }
 .chart-legend select { min-height: 26px; padding: 2px 4px; font-size: 10.5px; }
 .signals-panel { display: flex; flex-direction: column; }
@@ -174,7 +171,8 @@ textarea { min-height: 65px; resize: vertical; }
 .pagination { display: flex; gap: 6px; align-items: center; justify-content: flex-end; padding: 10px 15px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 .pagination span { margin-right: auto; color: var(--muted); }
 .segmented { display: flex; gap: 7px; flex-wrap: wrap; }
-.segmented button { padding: 7px 11px; display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.segmented button { align-items: center; gap: 7px; padding: 7px 11px; display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.cluster-district { border-left: 1px solid var(--border); padding-left: 7px; color: var(--muted); font-size: 11px; }
 .segmented button[aria-pressed=true] { background: var(--teal-bg); color: var(--teal); border-color: var(--teal); }
 .inset { padding: 0 16px 16px; }
 .inset > p:not(:last-child), .inset > ul { margin-bottom: 12px; }

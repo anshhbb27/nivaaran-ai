@@ -5,6 +5,7 @@
 | Path | Responsibility |
 | --- | --- |
 | `app/seed.py` | Deterministic generator with fictional evidence and a fixed reporting date |
+| `app/dataset.py` | Validates optional synthetic JSON loaded from a trusted local path |
 | `app/db.py` | Transactional initialization, SQLite connections, indexes and paginated queries |
 | `app/intelligence.py` | Text normalization and matching, dependency tracing, risk and cause ranking, outcome calculations |
 | `app/workflow.py` | Cached records, scoped officer decisions, intervention transitions and related history |
@@ -18,7 +19,7 @@
 | Record | Fields and relationship |
 | --- | --- |
 | Complaint | Unique ID, bilingual text, service, department, district, aggregated location, receipt date, closure date, status, reopen indicator and severity |
-| Dependency | Unique record ID, location, service, linked asset ID, kind and display label. Multiple rows with the same service and asset represent a shared dependency. |
+| Dependency | Unique record ID, location, service, district, linked asset ID, kind and display label. Multiple rows with the same service and asset represent a shared dependency. |
 | Hypothesis decision | Browser workspace, cluster ID, hypothesis ID, latest officer decision and masked feedback |
 | Intervention | ID, browser workspace, cluster ID, title, officer team, deadline, status, completion date and masked feedback |
 | History | Read-only fictional interventions with fixed IDs, status, dates and sample notes. These use the same outcome calculation as workspace actions. |

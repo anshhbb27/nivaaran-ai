@@ -18,7 +18,7 @@ test('food batch and shared supplier lead to a proactive inspection', async ({ p
 
 test('water hypothesis moves through review, assignment, implementation and verification', async ({ page, browser }) => {
   await page.goto('/#cause/water')
-  const hypothesis = page.getByRole('heading', { name: 'Shared booster pump or pressure-control fault' }).locator('..').locator('..').locator('..')
+  const hypothesis = page.getByRole('heading', { name: 'Possible fault involving Rajendra booster pump (PUMP-042)' }).locator('..').locator('..').locator('..')
   await hypothesis.getByLabel('Review note').fill('Compare ward readings at the pump outlet.')
   await hypothesis.getByRole('button', { name: 'Accept hypothesis' }).click()
   await expect(page.getByRole('status')).toContainText('Officer review saved')
@@ -74,7 +74,7 @@ test('keyboard navigation and accessibility across critical pages', async ({ pag
   for (const [route, heading] of [
     ['', 'Complaint trends'], ['cause/water', 'Closure auditor'], ['pulse', 'Location risk register'],
     ['trace', 'Recorded dependency graph'], ['planner', 'Similar interventions'], ['tracker', 'Intervention register'],
-    ['copilot', 'Ask Officer Copilot'], ['grievances', 'Grievance records'],
+    ['copilot', 'Ask Officer Copilot'], ['grievances', 'Grievance records'], ['methodology', 'Verification and privacy'],
   ]) {
     await page.goto('/#' + route)
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
@@ -95,6 +95,9 @@ test('mobile navigation and chart and risk controls work without viewport overfl
   await expect(page.getByLabel('Chart week').getByRole('option')).toHaveCount(4)
   await page.getByLabel('Chart week').selectOption('0')
   await page.getByRole('button', { name: 'Open navigation' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused()
+  await page.getByRole('button', { name: 'Open navigation' }).click()
   await page.getByRole('link', { name: 'PulseIQ', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'PulseIQ', exact: true })).toBeVisible()
   await page.getByLabel('Filter risk by service').selectOption('food')
@@ -103,4 +106,68 @@ test('mobile navigation and chart and risk controls work without viewport overfl
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await page.reload()
   await expect(page.getByLabel('Alert threshold')).toHaveValue('50')
+})
+
+test('explorer filters, paging, reset and both hypothesis decisions', async ({ page }) => {
+  await page.goto('/#grievances')
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Page 2')
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Page 1')
+  await page.getByLabel('Service', { exact: true }).selectOption('water')
+  await page.getByLabel('District', { exact: true }).selectOption('Indore')
+  await page.getByLabel('Status', { exact: true }).selectOption('Resolved')
+  await expect(page.getByRole('table')).toContainText('Resolved')
+  await page.getByLabel('Search grievances').fill('no-record-matches')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByText('No grievances match these filters.')).toBeVisible()
+  await page.getByLabel('Search grievances').clear()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await page.getByRole('link', { name: 'CauseIQ', exact: true }).click()
+  const reject = page.getByRole('button', { name: 'Reject hypothesis' }).first()
+  await reject.click()
+  await expect(page.getByText('Rejected', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Accept hypothesis' }).first().click()
+  await expect(page.getByText('Accepted', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'System Methodology' }).click()
+  await expect(page.getByRole('heading', { name: 'Verification and privacy' })).toBeVisible()
+})
+
+test('unseen service and district are visible across the intelligence engines', async ({ page }) => {
+  await page.goto('http://127.0.0.1:8770/')
+  await expect(page.getByText('As of 16 Feb 2027')).toBeVisible()
+  await page.getByLabel('Chart service').selectOption('power')
+  const riskLink = page.getByRole('link', { name: /Hill Feeder.*Recorded dependency exposure/ })
+  await riskLink.click()
+  await expect(page.locator('.graph-node')).toContainText('Central transformer')
+  await expect(page.getByLabel("Dependency district")).toHaveValue("Sehore")
+  await page.getByRole('button', { name: /Hill Feeder/ }).click()
+  await expect(page.getByRole('status')).toContainText('NEW-D2')
+  await page.getByRole('link', { name: 'Plan inspection' }).click()
+  await expect(page.getByLabel('Grievance cluster').locator('option:checked')).toHaveText('Power · Sehore')
+  await page.getByRole('link', { name: 'CauseIQ', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Possible fault involving Central transformer/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'NEW-00' }).first()).toBeVisible()
+  await page.getByRole('link', { name: 'PulseIQ', exact: true }).click()
+  await page.getByLabel('Filter risk by service').selectOption('power')
+  await expect(page.getByRole('row', { name: /East Feeder.*Sehore/ })).toBeVisible()
+  await expect(page.getByRole('table')).not.toContainText('Dewas')
+})
+
+
+test('all Copilot prompts and a custom question return visible responses on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#copilot')
+  const prompts = page.locator('.prompt')
+  await expect(prompts).toHaveCount(6)
+  for (const prompt of await prompts.all()) {
+    const question = (await prompt.textContent())!.trim()
+    await prompt.click()
+    await expect(page.getByRole('heading', { name: question, exact: true })).toBeVisible()
+    await expect(page.locator('.answer')).toBeFocused()
+  }
+  await page.getByLabel('Question', { exact: true }).fill('Unsupported request')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByText('No matching evidence was returned.')).toBeVisible()
 })

@@ -10,7 +10,10 @@ from pydantic import (
     model_validator,
 )
 
-Service = Literal["food", "water", "roads"]
+Service = Annotated[str, StringConstraints(max_length=40, pattern=r"^[a-z][a-z0-9-]*$")]
+ClusterId = Annotated[
+    str, StringConstraints(max_length=57, pattern=r"^[a-z][a-z0-9-]*(~[a-f0-9]{16})?$")
+]
 Status = Literal["Planned", "In progress", "Implemented", "Verified"]
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=3, max_length=180)
@@ -40,7 +43,7 @@ class DecisionInput(Input):
 
 
 class InterventionInput(Input):
-    cluster: Service
+    cluster: ClusterId
     title: Title
     owner: Owner
     deadline: CalendarDate
@@ -77,7 +80,7 @@ class Answer(BaseModel):
 
 
 class Decision(BaseModel):
-    cluster: Service
+    cluster: ClusterId
     hypothesis: str
     decision: Literal["Accepted", "Rejected"]
     feedback: str
@@ -99,7 +102,9 @@ class Outcome(BaseModel):
 
 class Intervention(BaseModel):
     id: int
-    cluster: Service
+    service: Service
+    district: str | None
+    cluster: ClusterId
     title: str
     owner: str
     deadline: date
@@ -138,6 +143,7 @@ class Dependency(BaseModel):
     asset: str
     kind: Literal["asset", "supplier", "batch", "contractor"]
     label: str
+    district: str | None = None
 
 
 class Similarity(BaseModel):
@@ -158,7 +164,8 @@ class Hypothesis(BaseModel):
 
 
 class Cluster(BaseModel):
-    id: Service
+    id: ClusterId
+    service: Service
     district: str
     locations: list[str]
     count: int
@@ -172,6 +179,7 @@ class Cluster(BaseModel):
 
 
 class LocationRisk(BaseModel):
+    cluster: ClusterId
     location: str
     district: str
     service: Service
@@ -182,14 +190,12 @@ class LocationRisk(BaseModel):
     spike: bool
     score: int
     exposed: bool
-    coordinates: tuple[float, float]
+    coordinates: tuple[float, float] | None
 
 
 class TrendPoint(BaseModel):
     label: str
-    food: int
-    water: int
-    roads: int
+    counts: dict[Service, int]
 
 
 class Analytics(BaseModel):
@@ -202,3 +208,5 @@ class Analytics(BaseModel):
     duplicates: list[Similarity]
     total: int
     as_of: date
+    services: list[Service]
+    districts: list[str]

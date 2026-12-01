@@ -1,6 +1,6 @@
 """Bounded intent matching and retrieval over named application datasets."""
 
-from .seed import AS_OF
+import re
 
 
 def answer(question, analytics, interventions):
@@ -14,7 +14,7 @@ def answer(question, analytics, interventions):
                 "detail": f"{item['owner']} · {item['deadline']} · {item['status']}"
                 + (
                     " · Past due"
-                    if item["deadline"] < AS_OF.isoformat()
+                    if item["deadline"] < analytics["as_of"]
                     and item["status"] in ("Planned", "In progress")
                     else ""
                 ),
@@ -49,7 +49,9 @@ def answer(question, analytics, interventions):
                 for item in analytics["recurrence"][-8:]
             ],
         )
-    if any(word in query for word in ("water", "trend", "increasing")):
+    words = set(re.findall(r"[a-z0-9-]+", query))
+    selected_services = words & {item["service"] for item in clusters}
+    if selected_services or words & {"trend", "trends", "increasing", "spike"}:
         return (
             "Recent symptom reports compared with the preceding four-week average.",
             [
@@ -58,7 +60,7 @@ def answer(question, analytics, interventions):
                     "detail": f"{item['recent']} this week vs {item['baseline']:.1f}/week · {item['district']} · {item['action']}",
                 }
                 for item in clusters
-                if "water" not in query or item["id"] == "water"
+                if not selected_services or item["service"] in selected_services
             ],
         )
     if "repeat" in query or "location" in query:

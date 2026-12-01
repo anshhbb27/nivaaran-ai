@@ -1,8 +1,8 @@
-import { AlertCircle, ArrowRight, CircleHelp, Droplets, HardHat, Utensils } from 'lucide-react'
+import { AlertCircle, ArrowRight, CircleHelp, Briefcase, Droplets, HardHat, Utensils } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { serviceName, type Service } from './types'
 
-export const serviceIcons = { food: Utensils, water: Droplets, roads: HardHat }
+const serviceIcons: Partial<Record<Service, typeof Briefcase>> = { food: Utensils, water: Droplets, roads: HardHat }
 export const formatDate = (value: string) =>
   new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value))
 
@@ -11,8 +11,8 @@ export function Pill({ children, tone = 'neutral' }: { children: ReactNode; tone
 }
 
 export function ServiceTag({ service }: { service: Service }) {
-  const Icon = serviceIcons[service]
-  return <span className={'service-tag ' + service}><Icon size={14} aria-hidden />{serviceName[service]}</span>
+  const Icon = Object.hasOwn(serviceIcons, service) ? serviceIcons[service]! : Briefcase
+  return <span className={'service-tag ' + service}><Icon size={14} aria-hidden />{serviceName(service)}</span>
 }
 
 export function Panel({ title, subtitle, action, children, className = '' }: {
