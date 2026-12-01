@@ -171,3 +171,17 @@ test('all Copilot prompts and a custom question return visible responses on mobi
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await expect(page.getByText('No matching evidence was returned.')).toBeVisible()
 })
+
+test('mobile menu moves keyboard focus to navigation and Copilot links to evidence', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#copilot')
+  await page.getByRole('button', { name: 'Open navigation' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('link', { name: 'Officer Copilot', exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused()
+  await page.getByRole('button', { name: 'Which complaints returned after resolution?' }).click()
+  await page.locator('.answer').getByRole('link').first().click()
+  await expect(page.getByRole('heading', { name: 'Grievance Explorer', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Grievance records' })).toBeVisible()
+})

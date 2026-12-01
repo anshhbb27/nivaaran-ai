@@ -193,3 +193,90 @@ def test_mask_and_cache_invalidation(tmp_path):
     assert workflow.analytics() is first
     workflow.invalidate()
     assert workflow.analytics()[1]["total"] == 0
+
+
+def test_separate_patterns_do_not_inflate_exposure_or_spikes():
+    reports = [
+        {
+            "id": str(index),
+            "service": "power",
+            "district": "Sehore",
+            "location": location,
+            "text": symptom,
+            "created": "2026-11-30",
+            "closed": None,
+            "severity": 4,
+        }
+        for index, (location, symptom) in enumerate(
+            [
+                ("East", "Voltage drops every evening"),
+                ("East", "Voltage drops every evening"),
+                ("Market", "Printed electricity bill is missing"),
+                ("Market", "Printed electricity bill is missing"),
+            ]
+        )
+    ]
+    records = [
+        {
+            "id": location,
+            "service": "power",
+            "district": "Sehore",
+            "location": location,
+            "asset": "XF-001",
+            "label": "Central transformer",
+            "kind": "asset",
+        }
+        for location in ("East", "Market", "Hill")
+    ]
+    analytics = build(reports, records)
+    assert len(analytics["clusters"]) == 2
+    assert len({row["id"] for row in analytics["clusters"]}) == 2
+    assert {row["topic"] for row in analytics["clusters"]} == {
+        "Voltage drops every evening",
+        "Printed electricity bill is missing",
+    }
+    assert all(
+        not row["records"] and not row["exposed"] for row in analytics["clusters"]
+    )
+    assert all(not row["spike"] for row in analytics["risks"])
+
+
+def test_duplicate_previews_keep_counts_and_old_closure_evidence():
+    reports = [
+        {
+            "id": f"X{index:02}",
+            "service": "power",
+            "district": "Sehore",
+            "location": "East",
+            "text": "Voltage drops every evening",
+            "created": "2026-11-30" if index else "2026-11-15",
+            "closed": None if index else "2026-11-16",
+            "severity": 4,
+        }
+        for index in range(10)
+    ]
+    data = build(reports, [])
+    assert data["duplicate_counts"]["X09"] == 9
+    latest = [link for link in data["duplicates"] if link["id"] == "X09"]
+    assert [link["previous"] for link in latest] == ["X06", "X07", "X08"]
+    assert {link["previous"] for link in data["recurrence"]} == {"X00"}
+    assert len(data["repeats"]) == 9
+
+
+def test_scoped_copilot_action_keeps_intent_and_citations(tmp_path):
+    _, rows, records = sample(tmp_path)
+    analytics = build(rows, records)
+    summary, results = answer(
+        "What preventive action should water officers prioritize in Indore?",
+        analytics,
+        [],
+    )
+    assert summary.startswith("Suggested checks")
+    assert results and {result["label"] for result in results} == {"Indore"}
+    assert all(result["route"].startswith("cause/") for result in results)
+    _, open_actions = answer(
+        "Which interventions require attention?", analytics, HISTORY
+    )
+    assert any(item["route"] == "tracker/-2" for item in open_actions)
+    _, overdue = answer("Show overdue interventions", analytics, HISTORY)
+    assert [item["route"] for item in overdue] == ["tracker/-3"]

@@ -8,7 +8,7 @@ export type Link = { id: string; previous: string; kind: 'Exact' | 'Near'; score
 export type Dependency = { id: string; location: string; service: Service; asset: string; kind: string; label: string; district: string | null }
 export type Hypothesis = { id: string; title: string; score: number; support: string[]; contradict: string[]; complaints: string[] }
 export type Cluster = {
-  id: string; service: Service; district: string; locations: string[]; count: number; recent: number; baseline: number
+  id: string; service: Service; district: string; topic: string; locations: string[]; count: number; recent: number; baseline: number
   recurrences: Link[]; records: Dependency[]; exposed: string[]; action: string; hypotheses: Hypothesis[]
 }
 export type Risk = {
@@ -18,7 +18,7 @@ export type Risk = {
 export type Trend = { label: string; counts: Record<Service, number> }
 export type Analytics = {
   clusters: Cluster[]; risks: Risk[]; dependencies: Dependency[]; trend: Trend[]; recurrence: Link[]
-  duplicates: Link[]; repeats: string[]; total: number; as_of: string; services: Service[]; districts: string[]
+  duplicates: Link[]; duplicate_counts: Record<string, number>; repeats: string[]; total: number; as_of: string; services: Service[]; districts: string[]
 }
 export type Complaint = {
   id: string; text: string; service: Service; district: string; location: string; department: string
@@ -34,4 +34,4 @@ export type Intervention = {
   completed: string | null; feedback: string; editable: boolean; outcome: Outcome | null
 }
 export type Decision = { cluster: string; hypothesis: string; decision: 'Accepted' | 'Rejected'; feedback: string }
-export type Answer = { summary: string; evidence: { label: string; detail: string }[] }
+export type Answer = { summary: string; evidence: { label: string; detail: string; route: string }[] }

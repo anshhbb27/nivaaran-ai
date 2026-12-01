@@ -10,7 +10,7 @@ export function Overview({ data, threshold }: { data: Analytics; threshold: numb
     { label: 'Total grievances', value: data.total, description: 'Across all reporting periods', icon: FileText, tone: 'blue' },
     { label: 'Active clusters', value: data.clusters.length, description: 'Recurring service patterns', icon: ScanSearch, tone: 'teal' },
     { label: 'Returns after closure', value: data.recurrence.length, description: 'Matched at the same location', icon: RotateCcw, tone: 'amber' },
-    { label: 'High-risk locations', value: data.risks.filter(item => item.score >= threshold).length,
+    { label: 'High-risk locations', value: new Set(data.risks.filter(item => item.score >= threshold).map(item => JSON.stringify([item.district, item.location]))).size,
       description: 'Heuristic score ≥ ' + threshold, icon: AlertTriangle, tone: 'violet' },
   ]
   return <>
@@ -29,11 +29,11 @@ export function Overview({ data, threshold }: { data: Analytics; threshold: numb
 function ClusterTable({ clusters }: { clusters: Cluster[] }) {
   return <Panel title="Grievance clusters" subtitle="Recurring patterns with the strongest evidence"
     action={<LinkButton to="cause">Open CauseIQ</LinkButton>} className="cluster-panel">
-    {clusters.length ? <div className="table-scroll"><table>
+    {clusters.length ? <div className="table-scroll" role="region" aria-label="Grievance clusters" tabIndex={0}><table>
       <thead><tr><th scope="col">Service</th><th scope="col">District</th><th scope="col">Reports</th><th scope="col">Evidence</th></tr></thead>
       <tbody>{clusters.map(item => <tr key={item.id}>
         <td><a className="table-link" href={'#cause/' + item.id}><ServiceTag service={item.service} /></a>
-          <span className="secondary">{item.locations.length} reporting locations</span></td><td>{item.district}</td>
+          <span className="secondary">{item.topic}</span></td><td>{item.district}</td>
         <td>{item.count}<span className="secondary">{item.recurrences.length} after closure</span></td>
         <td><Pill tone="teal">{item.hypotheses[0].score}/100</Pill></td>
       </tr>)}</tbody></table></div> : <Empty text="No recurring patterns in this dataset." />}
@@ -67,7 +67,7 @@ export function Explorer({ data, initial = '' }: { data: Analytics; initial?: st
         <option value="">All statuses</option><option>Open</option><option>Resolved</option></select></label>
     </form>
     {!result.data ? <LoadState error={result.error} retry={result.refresh} /> : result.data.items.length ? <>
-      <div className="table-scroll"><table>
+      <div className="table-scroll" role="region" aria-label="Grievance records" tabIndex={0}><table>
         <thead><tr><th scope="col">Report</th><th scope="col">Location</th><th scope="col">Received</th><th scope="col">Status</th></tr></thead>
         <tbody>{result.data.items.map(item => {
           const closure = data.recurrence.find(link => link.id === item.id)
@@ -76,7 +76,7 @@ export function Explorer({ data, initial = '' }: { data: Analytics; initial?: st
             <td><button className="record-button" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? '' : item.id)}>
               <span>{item.id}</span><strong lang={/[\u0900-\u097F]/.test(item.text) ? 'hi' : undefined}>{item.text}</strong></button>
               {expanded === item.id && <div className="record-detail"><p>{item.department} · Severity {item.severity}/5</p>
-                <p>{item.closed ? 'Closed ' + formatDate(item.closed) : 'No closure date'} · {similar.length} earlier exact or near matches</p>
+                <p>{item.closed ? 'Closed ' + formatDate(item.closed) : 'No closure date'} · {data.duplicate_counts[item.id] ?? 0} earlier exact or near matches</p>
                 {similar.slice(-3).map(link => <p key={link.previous}><a className="text-link" href={'#grievances/' + link.previous}>{link.previous}</a> · {link.kind} · {Math.round(link.score * 100)}% text similarity</p>)}
                 {closure && <p>After closure of <a className="text-link" href={'#grievances/' + closure.previous}>{closure.previous}</a></p>}
               </div>}</td>
@@ -120,12 +120,17 @@ export function Cause({ data, initial }: { data: Analytics; initial?: string }) 
     }
   }
   return <>
-    <div className="segmented" aria-label="Grievance cluster">{data.clusters.map(item => <button key={item.id}
-      aria-pressed={item.id === cluster.id} onClick={() => { setActive(item.id); setMessage(undefined) }}><ServiceTag service={item.service} /><span className="cluster-district">{item.district}</span></button>)}</div>
+    <label className="field cluster-picker">Grievance pattern
+      <select value={cluster.id} onChange={event => { setActive(event.target.value); setMessage(undefined) }}>
+        {data.clusters.map(item => <option key={item.id} value={item.id}>
+          {serviceName(item.service)} · {item.district} · {item.topic}
+        </option>)}
+      </select>
+    </label>
     <Panel title={serviceName(cluster.service) + ' · ' + cluster.district}
       subtitle={cluster.count + ' symptom reports across ' + cluster.locations.length + ' locations'}
       action={<LinkButton to={'planner/' + cluster.id}>Plan intervention</LinkButton>}>
-      <div className="inset"><div className="inline-group">{cluster.locations.map(location => <Pill key={location}>{location}</Pill>)}</div>
+      <div className="inset"><p className="cluster-topic">{cluster.topic}</p><div className="inline-group">{cluster.locations.map(location => <Pill key={location}>{location}</Pill>)}</div>
       <p className="recommendation"><ClipboardList size={19} aria-hidden /><span><strong>Suggested inspection</strong>{cluster.action}</span></p></div>
     </Panel>
     <div className="two-columns">{cluster.hypotheses.map(item => {
@@ -146,7 +151,7 @@ export function Cause({ data, initial }: { data: Analytics; initial?: string }) 
     {decisions.error && <LoadState error={decisions.error} retry={decisions.refresh} />}
     {message && <p className={'notice ' + (message.error ? '' : 'success')} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
     <Panel title="Closure auditor" subtitle="Matching reports received after a prior complaint closed at the same location.">
-      {cluster.recurrences.length ? <div className="table-scroll"><table>
+      {cluster.recurrences.length ? <div className="table-scroll" role="region" aria-label="Closure audit" tabIndex={0}><table>
         <thead><tr><th scope="col">New report</th><th scope="col">Earlier closed report</th><th scope="col">Match</th></tr></thead>
         <tbody>{cluster.recurrences.slice(-8).reverse().map(link => <tr key={link.id}>
           <td><a className="text-link" href={'#grievances/' + link.id}>{link.id}</a></td>
@@ -162,6 +167,7 @@ export function Pulse({ data, threshold, setThreshold, initial }: { data: Analyt
   const [scope, setScope] = useState(initial ?? '')
   const [cleared, setCleared] = useState(false)
   const rows = data.risks.filter(item => !scope || item.service === scope)
+  const topics = new Map(data.clusters.map(item => [item.id, item.topic]))
   return <>
     <div className="two-columns"><HotspotMap risks={rows} threshold={threshold} /><Signals risks={rows} threshold={threshold} /></div>
     <Panel title="Location risk register" subtitle="Scores prioritize inspection. They are heuristic and uncalibrated."
@@ -172,10 +178,10 @@ export function Pulse({ data, threshold, setThreshold, initial }: { data: Analyt
         }} /></label>}>
       <div className="filters"><label><span className="sr-only">Filter risk by service</span><select value={scope} onChange={event => setScope(event.target.value)}>
         <option value="">All services</option>{data.services.map(service => <option value={service} key={service}>{serviceName(service)}</option>)}</select></label></div>
-      {rows.length ? <div className="table-scroll"><table>
+      {rows.length ? <div className="table-scroll" role="region" aria-label="Location risk register" tabIndex={0}><table>
         <thead><tr><th scope="col">Location</th><th scope="col">Service</th><th scope="col">This week</th><th scope="col">Baseline / wk</th><th scope="col">Closure returns (14d)</th><th scope="col">Risk</th></tr></thead>
         <tbody>{rows.map(item => <tr key={item.cluster + item.location}>
-          <td><strong>{item.location}</strong><span className="secondary">{item.district}</span></td><td><ServiceTag service={item.service} /></td>
+          <td><strong>{item.location}</strong><span className="secondary">{item.district}</span></td><td><ServiceTag service={item.service} /><span className="secondary">{topics.get(item.cluster)}</span></td>
           <td>{item.recent}</td><td>{item.baseline.toFixed(1)}</td><td>{item.repeats}</td>
           <td><Pill tone={item.score >= threshold ? 'warn' : item.exposed ? 'blue' : 'neutral'}>{item.score}/100 · {item.exposed ? 'Exposed' : item.score >= threshold ? 'Alert' : item.spike ? 'Spike' : 'Monitor'}</Pill></td>
         </tr>)}</tbody>
@@ -190,30 +196,33 @@ export function Trace({ data, initial }: { data: Analytics; initial?: string }) 
   const [service, setService] = useState<Service>(initialCluster?.service ?? services.find(item => item === initial) ?? services[0] ?? '')
   const [district, setDistrict] = useState(initialCluster?.district ?? '')
   const [asset, setAsset] = useState('')
-  const [location, setLocation] = useState('')
+  const [selectedEdge, setSelectedEdge] = useState('')
   const districts = [...new Set(data.dependencies.flatMap(item => item.service === service && item.district ? [item.district] : []))].sort()
   const activeDistrict = districts.includes(district) ? district : districts[0] ?? ''
   const records = data.dependencies.filter(item => item.service === service && (!activeDistrict || item.district === activeDistrict))
   const assets = [...new Map(records.map(item => [item.asset, item])).values()]
   const focus = assets.find(item => item.asset === asset) ?? assets[0]
   const edges = records.filter(item => item.asset === focus?.asset)
-  const cluster = data.clusters.find(item => item.service === service && (!activeDistrict || item.district === activeDistrict))
+  const edge = edges.find(item => item.id === selectedEdge)
+  const applicable = data.clusters.filter(item => item.service === service && (!activeDistrict || item.district === activeDistrict))
+  const related = applicable.filter(item => item.records.some(record => record.asset === focus?.asset))
+  const cluster = related.find(item => item.id === initial) ?? related[0] ?? applicable[0]
   return <>
     <div className="segmented" aria-label="Service dependency graph">{services.map(item => <button key={item} aria-pressed={item === service}
-      onClick={() => { setService(item); setAsset(''); setLocation('') }}><ServiceTag service={item} /></button>)}</div>
+      onClick={() => { setService(item); setAsset(''); setSelectedEdge('') }}><ServiceTag service={item} /></button>)}</div>
     <Panel title="Recorded dependency graph" subtitle="Select a dependency and a connected location to examine the source record."
       action={assets.length > 0 && <div className="inline-group">
         {districts.length > 1 && <select aria-label="Dependency district" value={activeDistrict}
-          onChange={event => { setDistrict(event.target.value); setAsset(''); setLocation('') }}>
+          onChange={event => { setDistrict(event.target.value); setAsset(''); setSelectedEdge('') }}>
           {districts.map(value => <option key={value}>{value}</option>)}</select>}
         <label className="field compact"><span className="sr-only">Dependency asset</span><select value={focus.asset}
-        onChange={event => { setAsset(event.target.value); setLocation('') }}>{assets.map(item => <option key={item.asset} value={item.asset}>{item.label}</option>)}</select></label></div>}>
+        onChange={event => { setAsset(event.target.value); setSelectedEdge('') }}>{assets.map(item => <option key={item.asset} value={item.asset}>{item.label}</option>)}</select></label></div>}>
       {focus ? <div className="graph inset">
         <div className="graph-node"><GitBranch size={22} aria-hidden /><strong>{focus.label}</strong><span>{focus.asset} · {focus.kind}</span></div>
-        <div className="graph-branches">{edges.map(item => <button key={item.id} className="graph-location" aria-pressed={location === item.location}
-          onClick={() => setLocation(item.location)}><strong>{item.location}</strong><span>{item.id} · {cluster?.exposed.includes(item.location) && cluster.records.some(record => record.id === item.id) ? 'Exposure flagged' : 'Recorded link'}</span></button>)}</div>
-        {location && <div className="recommendation" role="status"><GitBranch size={18} aria-hidden /><span><strong>Source record {edges.find(item => item.location === location)?.id}</strong>
-          {location} is linked to {focus.label} ({focus.asset}) in the supplied synthetic records.</span></div>}
+        <div className="graph-branches">{edges.map(item => <button key={item.id} className="graph-location" aria-pressed={selectedEdge === item.id}
+          onClick={() => setSelectedEdge(item.id)}><strong>{item.location}</strong><span>{item.id} · {cluster?.exposed.includes(item.location) && cluster.records.some(record => record.id === item.id) ? 'Exposure flagged' : 'Recorded link'}</span></button>)}</div>
+        {edge && <div className="recommendation" role="status"><GitBranch size={18} aria-hidden /><span><strong>Source record {edge.id}</strong>
+          {edge.location} is linked to {focus.label} ({focus.asset}) in the supplied synthetic records.</span></div>}
       </div> : <Empty text="No supplied dependencies for this service." />}
     </Panel>
     {cluster && <Panel title="Preventive inspection" subtitle="Connected locations can share exposure even without a matching report.">

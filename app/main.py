@@ -162,11 +162,12 @@ def create_app(database=None):
 
     @api.post("/copilot", response_model=Answer)
     def copilot(form: Question, request: Request, response: Response):
-        summary, evidence = answer(
-            form.question,
-            workflow.analytics()[1],
-            workflow.interventions(scope(request, response)),
-        )
+        analytics = workflow.analytics()[1]
+        interventions = workflow.intervention_records(scope(request, response))
+        for index, item in enumerate(interventions):
+            service, district = workflow.scope_for_cluster(item["cluster"], analytics)
+            interventions[index] = {**item, "service": service, "district": district}
+        summary, evidence = answer(form.question, analytics, interventions)
         return {"summary": summary, "evidence": evidence}
 
     app.include_router(api)

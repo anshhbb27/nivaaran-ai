@@ -45,7 +45,7 @@ export function Planner({ data, initial }: { data: Analytics; initial?: string }
           <label className="field">Grievance cluster<select required value={service} onChange={event => {
             const value = event.target.value
             setService(value); setTitle(clusterById(value)?.action ?? ''); setSaved(undefined)
-          }}>{data.clusters.map(item => <option key={item.id} value={item.id}>{serviceName(item.service)} · {item.district}</option>)}</select></label>
+          }}>{data.clusters.map(item => <option key={item.id} value={item.id}>{serviceName(item.service)} · {item.district}{data.clusters.some(other => other.id !== item.id && other.service === item.service && other.district === item.district) ? ' · ' + item.topic : ''}</option>)}</select></label>
           <label className="field">Intervention title<textarea value={title} required minLength={3} maxLength={180} onChange={event => setTitle(event.target.value)} /></label>
           <label className="field">Responsible team<input value={owner} required minLength={2} maxLength={100} onChange={event => setOwner(event.target.value)} placeholder="e.g. District inspection team" /></label>
           <label className="field">Deadline<input type="date" value={deadline} required onChange={event => setDeadline(event.target.value)} /></label>
@@ -110,7 +110,7 @@ function InterventionDetail({ item, asOf, onSaved }: { item: Intervention; asOf:
       {item.editable ? <form className="form-grid" onSubmit={event => void submit(event)}>
         <label className="field">Intervention status<select value={status} onChange={event => { setStatus(event.target.value as Status); setSaved(false) }}>
           {options.map(option => <option key={option}>{option}</option>)}</select></label>
-        {requiresDate && <label className="field">Completion date<input type="date" required max={asOf} value={completed} onChange={event => setCompleted(event.target.value)} /></label>}
+        {requiresDate && <label className="field">Completion date<input type="date" required readOnly={item.status === 'Verified'} max={asOf} value={completed} onChange={event => setCompleted(event.target.value)} /></label>}
         <label className="field">Officer feedback<textarea maxLength={600} value={feedback} onChange={event => setFeedback(event.target.value)}
           placeholder="Record findings, follow-up work or verification notes" /></label>
         <button className="button primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save update'}</button>
@@ -176,7 +176,7 @@ export function Copilot() {
         {error && <div ref={responseRegion} tabIndex={-1} className="notice" role="alert">{error}</div>}
         {!submitted && <div className="empty"><Bot size={26} aria-hidden /><p>Select a suggested question or enter your own.</p></div>}
         {answer && <div ref={responseRegion} tabIndex={-1} className="answer" aria-live="polite"><h3>{submitted}</h3><p>{answer.summary}</p>
-          {answer.evidence.length ? <ul>{answer.evidence.map(item => <li key={item.label + item.detail}><strong>{item.label}</strong><span>{item.detail}</span></li>)}</ul>
+          {answer.evidence.length ? <ul>{answer.evidence.map(item => <li key={item.label + item.detail}><a className="text-link" href={'#' + item.route}>{item.label}<ArrowUpRight size={13} aria-hidden /></a><span>{item.detail}</span></li>)}</ul>
             : <p className="muted">No matching evidence was returned.</p>}</div>}
       </div>
     </Panel>

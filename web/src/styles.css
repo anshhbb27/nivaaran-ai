@@ -265,3 +265,8 @@ textarea { min-height: 65px; resize: vertical; }
   .graph-location { min-width: auto; }
   .graph-node::after, .graph-branches::before, .graph-location::before { display: none; }
 }
+
+.cluster-picker { width: min(100%, 550px); }
+.cluster-picker select { min-width: 0; text-overflow: ellipsis; }
+.cluster-topic { font-weight: 600; overflow-wrap: anywhere; }
+.table-scroll:focus-visible { outline-offset: -3px; }

@@ -12,7 +12,8 @@ from pydantic import (
 
 Service = Annotated[str, StringConstraints(max_length=40, pattern=r"^[a-z][a-z0-9-]*$")]
 ClusterId = Annotated[
-    str, StringConstraints(max_length=57, pattern=r"^[a-z][a-z0-9-]*(~[a-f0-9]{16})?$")
+    str,
+    StringConstraints(max_length=74, pattern=r"^[a-z][a-z0-9-]*(~[a-f0-9]{16}){0,2}$"),
 ]
 Status = Literal["Planned", "In progress", "Implemented", "Verified"]
 Title = Annotated[
@@ -72,6 +73,7 @@ class Question(Input):
 class Evidence(BaseModel):
     label: str
     detail: str
+    route: str
 
 
 class Answer(BaseModel):
@@ -167,6 +169,7 @@ class Cluster(BaseModel):
     id: ClusterId
     service: Service
     district: str
+    topic: str
     locations: list[str]
     count: int
     recent: int
@@ -206,6 +209,7 @@ class Analytics(BaseModel):
     recurrence: list[Similarity]
     repeats: list[str]
     duplicates: list[Similarity]
+    duplicate_counts: dict[str, int]
     total: int
     as_of: date
     services: list[Service]

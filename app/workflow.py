@@ -111,12 +111,18 @@ class Workflow:
             "feedback": feedback,
         }
 
+    @staticmethod
+    def scope_for_cluster(key, analytics):
+        service = key.split("~", 1)[0]
+        match = next((row for row in analytics["clusters"] if row["id"] == key), None)
+        if match:
+            return service, match["district"]
+        return service, LEGACY_DISTRICTS.get(service)
+
     def describe(self, item, editable):
         rows, analytics = self.analytics()
         key = item["cluster"]
-        match = next((row for row in analytics["clusters"] if row["id"] == key), None)
-        service = key.split("~", 1)[0]
-        district = match["district"] if match else LEGACY_DISTRICTS.get(key)
+        service, district = self.scope_for_cluster(key, analytics)
         return {
             **item,
             "service": service,
@@ -132,15 +138,25 @@ class Workflow:
             ),
         }
 
-    def interventions(self, scope):
+    def intervention_records(self, scope):
+        """List workspace and seed history without calculating outcome windows."""
+        return [dict(row) for row in self._saved_interventions(scope)] + (
+            list(HISTORY) if not self.db.dataset else []
+        )
+
+    def _saved_interventions(self, scope):
         with self.db.connect() as conn:
             items = conn.execute(
                 """SELECT id,cluster,title,owner,deadline,status,completed,feedback
                    FROM interventions WHERE scope=? ORDER BY id DESC LIMIT 50""",
                 (scope,),
             ).fetchall()
-        return [self.describe(dict(item), True) for item in items] + [
-            self.describe(item, False) for item in HISTORY if not self.db.dataset
+        return items
+
+    def interventions(self, scope):
+        return [
+            self.describe(item, item["id"] > 0)
+            for item in self.intervention_records(scope)
         ]
 
     def create(self, scope, form):
@@ -187,6 +203,8 @@ class Workflow:
             completed = (
                 form.completed.isoformat() if form.completed else existing["completed"]
             )
+            if existing["status"] == "Verified" and completed != existing["completed"]:
+                raise WorkflowError(409, "A verified completion date is locked")
             if completed and completed > as_of:
                 raise WorkflowError(
                     422, "Completion must be on or before the synthetic reporting date"

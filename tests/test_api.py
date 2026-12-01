@@ -275,3 +275,61 @@ def test_custom_dataset_rejects_invalid_records(tmp_path, monkeypatch):
     monkeypatch.setenv("NIVAARAN_DATASET", str(path))
     with pytest.raises(ValueError, match="Invalid synthetic dataset"):
         Database(tmp_path / "invalid.sqlite3").initialize()
+
+
+def test_verified_completion_cannot_be_rewritten(client):
+    action = client.post("/api/interventions", json=FORM, headers=HEADERS).json()
+    endpoint = f"/api/interventions/{action['id']}"
+    for update in (
+        {"status": "In progress"},
+        {"status": "Implemented", "completed": "2026-11-12"},
+        {"status": "Verified", "feedback": "Evidence checked"},
+    ):
+        assert client.patch(endpoint, headers=HEADERS, json=update).status_code == 200
+    rejected = client.patch(
+        endpoint,
+        headers=HEADERS,
+        json={"status": "Verified", "completed": "2026-11-15"},
+    )
+    assert rejected.status_code == 409
+    assert client.get("/api/interventions").json()[0]["completed"] == "2026-11-12"
+
+
+def test_guard_times_out_slow_bodies_and_caps_streamed_chunks():
+    import asyncio
+    from app.security import ApiGuard
+
+    async def exercise():
+        async def unexpected(*_):
+            pytest.fail("Oversized or stalled request reached the route")
+
+        guard = ApiGuard(unexpected, body_timeout=0.005)
+        scope = {
+            "type": "http",
+            "path": "/api/copilot",
+            "method": "POST",
+            "scheme": "https",
+            "headers": [
+                (b"x-nivaaran-request", b"1"),
+                (b"content-type", b"application/json"),
+            ],
+        }
+        responses = []
+
+        async def send(message):
+            responses.append(message)
+
+        async def stalled():
+            await asyncio.sleep(1)
+
+        async def oversized():
+            return {"type": "http.request", "body": b"x" * 16_385, "more_body": True}
+
+        await guard(scope, stalled, send)
+        assert responses[0]["status"] == 408
+        assert b"strict-transport-security" in dict(responses[0]["headers"])
+        responses.clear()
+        await guard(scope, oversized, send)
+        assert responses[0]["status"] == 413
+
+    asyncio.run(exercise())

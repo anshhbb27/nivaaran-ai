@@ -61,6 +61,7 @@ function App() {
   }, [])
   useEffect(() => {
     if (!mobileOpen) return
+    document.querySelector<HTMLAnchorElement>('#sidebar [aria-current="page"]')?.focus()
     function close(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         showMobile(false)
